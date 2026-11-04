@@ -89,6 +89,8 @@ public class DialogViewModel implements DialogProvider {
 	public List<String> showOverwriteDialog(List<String> filesToOverwrite, List<String> filesToWrite) {
 		this.filesToOverwrite = filesToOverwrite;
 		this.filesToWrite = filesToWrite;
+		// so an answer from an earlier dialog is never returned again
+		this.overwritenFiles = null;
 		notifyChangeListeners();
 		return this.overwritenFiles;
 	}

@@ -55,7 +55,8 @@ public class DialogView implements ChangeListener {
 			// Modal, so this blocks until the user answers; the install waits on the UI thread for it
 			PackageOverwriteDialog pod = new PackageOverwriteDialog(parentComponent, vm.filesToOverwrite, vm.filesToWrite);
 			pod.packAndShow();
-			vm.overwritenFiles = pod.getOverwritten();
+			// Cancel or closing the window: no files, which cancels the install
+			vm.overwritenFiles = pod.isCanceled() ? null : pod.getOverwritten();
 			vm.filesToOverwrite = null;
 			vm.filesToWrite = null;
 		} else if (vm.engineConfigWindowShown) {
