@@ -5,10 +5,6 @@ public class PackageDatabaseParseException extends RuntimeException {
         super(message);
     }
 
-    public PackageDatabaseParseException(String message, Throwable cause) {
-        super(message, cause);
-    }
-
     public PackageDatabaseParseException(Throwable cause) {
         super(cause);
     }

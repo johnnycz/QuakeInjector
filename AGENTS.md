@@ -51,7 +51,7 @@ QuakeInjector is a Swing-based desktop application that allows users to discover
 - **`feature/`** — Feature-specific implementations organized by user-facing workflows
   - **`feature.list/`** — Package database fetching, parsing, and search
     - `PackageDatabaseService` — main entry point, showing a row in the install queue panel (no popup): `loadCachedThenDownload` (startup) shows the cached database right away, then downloads and replaces the list; `download` (the Refresh button left of the filter) only downloads. A failed download keeps the list already shown; there is no fallback to the cache after a download. An error while showing the cached list (a bug in a package list listener) is logged and the download still runs; one while showing the downloaded list fails the row with its own error ("Showing the package list failed"), not as a download failure. The row is finished only after the list is shown
-    - `PackageDatabaseJsonParser` / `PackageDatabaseSolrJsonParser` — API parsers
+    - `PackageDatabaseSolrJsonParser` — the API parser (the only implementation of `PackageDatabaseParser`)
     - `PackageDatabaseCache` — reads the cache file (`database.json`); missing or broken reads as empty
     - `PackageDatabaseDownloadTask` — downloads and parses the database, and keeps the download as the new cache file
   - **`feature.install/`** — Download, unzip, dependency resolution, and finding out what is installed
@@ -121,7 +121,7 @@ QuakeInjector is a Swing-based desktop application that allows users to discover
 - Update these tests if you intentionally change architectural constraints
 
 ### Unit Tests
-- Parser tests (`PackageDatabaseJsonParserTest`, `PackageDatabaseSolrJsonParserTest`) validate data transformation
+- Parser tests (`PackageDatabaseSolrJsonParserTest`) validate data transformation
 - Path tests (`RelativePathTest`) verify file operations on different OS
 - Install tests: `ExtractTaskTest`, `DownloadTaskTest`, `UninstallTaskTest` per stage; `InstallProcessTest` (whole `InstallPipeline`) and `InstallerTest` (queue, cancel, uninstall) end to end; `PackageInstallUninstallServiceTest` (the service: install directory, prerequisites, overwrite question, failure messages, installed state saved)
 - Check for installed maps: `CheckInstalledTest` (the file check), `CheckForInstalledMapsTest` (the whole service flow)
