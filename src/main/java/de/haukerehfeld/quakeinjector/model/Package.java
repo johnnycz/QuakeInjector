@@ -68,6 +68,10 @@ public class Package extends SortableRequirement implements Requirement {
 
 	private PackageRelease release = PackageRelease.NONE;
 
+	private String modTag;
+
+	private List<String> types = List.of();
+
 	private PackageFileList fileList;
 	private PackageFileList supposedFileList;
 
@@ -167,6 +171,24 @@ public class Package extends SortableRequirement implements Requirement {
 
 	public void setRelease(PackageRelease release) {
 		this.release = release;
+	}
+
+	/** The database's {@code mod=} tag (what the package is built on), as written; null without one. */
+	public String getModTag() {
+		return modTag;
+	}
+
+	public void setModTag(String modTag) {
+		this.modTag = modTag;
+	}
+
+	/** The database's {@code type=} tags (map, mod, episode, mapjam, speedmap, ...), as written. */
+	public List<String> getTypes() {
+		return types;
+	}
+
+	public void setTypes(List<String> types) {
+		this.types = List.copyOf(types);
 	}
 
 	public void setRequirements(List<Requirement> requirements) {

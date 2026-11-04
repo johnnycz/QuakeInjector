@@ -48,6 +48,11 @@ public class PackageTableModel extends AbstractTableModel implements ChangeListe
 		TableColumnModel m = table.getColumnModel();
 
 		m.getColumn(Column.getColumnNumber(Column.NAME)).setPreferredWidth(80);
+		// as wide as the widest well-known badge; capped, so a wide window doesn't stretch it
+		int modWidth = ModBadgeRenderer.columnWidth(table.getFont());
+		m.getColumn(Column.getColumnNumber(Column.MOD)).setPreferredWidth(modWidth);
+		m.getColumn(Column.getColumnNumber(Column.MOD)).setMaxWidth(modWidth);
+		m.getColumn(Column.getColumnNumber(Column.MOD)).setMinWidth(modWidth / 2);
 		m.getColumn(Column.getColumnNumber(Column.TITLE)).setPreferredWidth(150);
 		m.getColumn(Column.getColumnNumber(Column.AUTHOR)).setPreferredWidth(100);
 		m.getColumn(Column.getColumnNumber(Column.INSTALLED)).setResizable(false);
@@ -97,7 +102,9 @@ public class PackageTableModel extends AbstractTableModel implements ChangeListe
 	 * the text box.
 	 */
 	public RowFilter<PackageTableModel, Integer> filter(final String filterText) {
+		// the Mod column matches its short and full name (ModBadge.toString)
 		final int[] columnsToCheck = { Column.getColumnNumber(Column.NAME),
+									   Column.getColumnNumber(Column.MOD),
 									   Column.getColumnNumber(Column.AUTHOR),
 		                               Column.getColumnNumber(Column.TITLE),
 									   Column.getColumnNumber(Column.RELEASEDATE)

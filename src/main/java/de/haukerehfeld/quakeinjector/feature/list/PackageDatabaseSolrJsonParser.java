@@ -82,6 +82,8 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
         public List<PackageRelease.Provides> provides = new ArrayList<>();
         public boolean currentMainOfGroup;
         public boolean patch;
+        public String mod;
+        public List<String> types = new ArrayList<>();
     }
 
     /** A package's prerequisites as written in the database: its {@code dependency=} and {@code depends=} tag values. */
@@ -163,6 +165,8 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
         );
 		pkg.setSupposedFileList(getSupposedFileList(pkg, jsonPackage));
 		pkg.setRelease(new PackageRelease(processedTags.provides, processedTags.currentMainOfGroup, processedTags.patch));
+		pkg.setModTag(processedTags.mod);
+		pkg.setTypes(processedTags.types);
         prerequisiteTags.put(pkg, new PrerequisiteTags(processedTags.dependencies, processedTags.depends));
         return pkg;
     }
@@ -320,6 +324,12 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
             }
             if (tag.equals("patch=yes")) {
                 processed.patch = true;
+            }
+            if (tag.startsWith("mod=") && processed.mod == null) {
+                processed.mod = tag.substring("mod=".length());
+            }
+            if (tag.startsWith("type=")) {
+                processed.types.add(tag.substring("type=".length()));
             }
             if (tag.startsWith("zipbasedir=")) {
                 processed.zipbasedir = tag.substring("zipbasedir=".length());

@@ -1,5 +1,6 @@
 package de.haukerehfeld.quakeinjector.guimodel;
 
+import de.haukerehfeld.quakeinjector.model.ModLabels;
 import de.haukerehfeld.quakeinjector.model.Package;
 import de.haukerehfeld.quakeinjector.model.PackageList;
 import de.haukerehfeld.quakeinjector.utils.ChangeListenerList;
@@ -24,6 +25,8 @@ public class PackageListViewModel implements ChangeListener {
 
 	private final PackageInteractionViewModel packageInteractionViewModel;
 	private PackageList data;
+	/** The Mod column's labels for {@link #data}; the popularity threshold depends on the whole list. */
+	private ModLabels mods = ModLabels.none();
 	/** The package to select once the first non-empty list arrives; null when there is none (any more) */
 	private String packageToRestore;
 	private boolean scrollToSelection;
@@ -45,6 +48,7 @@ public class PackageListViewModel implements ChangeListener {
 
 		//add to new
 		this.data = data;
+		this.mods = ModLabels.of(data);
 		data.addChangeListener(this);
 
 		for (Package map: data) {
@@ -145,6 +149,6 @@ public class PackageListViewModel implements ChangeListener {
 	}
 
 	public Object getColumnData(int col, int row) {
-		return Column.getColumn(col).getData(data.get(row));
+		return Column.getColumn(col).getData(data.get(row), mods);
 	}
 }

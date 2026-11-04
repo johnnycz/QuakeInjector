@@ -14,6 +14,7 @@ Notable changes in each release, newest first. The history starts at alpha07; ea
 * Settings: on Windows, choose the Quake engine from the engines found in the Quake directory; warns when no recommended engine is found and points to vkQuake
 * Official expansions (hipnotic, rogue, mg1, mg3) are detected in the Quake directory and named in full when a map needs them
 * Third-party notices listing all bundled libraries, Launch4j and the Java runtime with their licenses
+* Mod column showing which mod a package is built on (Arcane Dimensions, Quoth, Copper, Rubicon, Scourge of Armagon, Alkaline, Drake, Nehahra, ...) as a colored badge, or "custom" for a package that brings its own mod, next to whether it is an episode, map jam or speedmap; sortable, and the filter matches these names too
 
 ### Changed
 

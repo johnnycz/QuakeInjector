@@ -18,6 +18,7 @@ You should have received a copy of the GNU General Public License
 along with QuakeInjector.  If not, see <http://www.gnu.org/licenses/>.
 */
 package de.haukerehfeld.quakeinjector.guimodel;
+import de.haukerehfeld.quakeinjector.model.ModLabels;
 import de.haukerehfeld.quakeinjector.model.Package;
 import java.util.Date;
 
@@ -25,53 +26,49 @@ import java.util.Date;
  * Enum for the table columns. Saves all info about them.
  */
 public enum Column {
-		INSTALLED("") {
-		public Object getData(Package p) {
+	INSTALLED("") {
+		public Object getData(Package p, ModLabels mods) {
 			return Boolean.valueOf(p.isInstalled());
 		}
 		public Class<? extends Object> getColumnClass() { return Boolean.class; }
-		},
+	},
 	NAME("Name") {
-		public Object getData(Package p) {
+		public Object getData(Package p, ModLabels mods) {
 			return p.getId();
 		}
-
 		public Class<? extends Object> getColumnClass() { return String.class; }
 	},
-		TITLE("Title") {
-		public Object getData(Package p) {
+	/** Which mod the package is for ({@link ModLabels}), left of the title. */
+	MOD("Mod") {
+		public Object getData(Package p, ModLabels mods) {
+			return ModBadge.of(mods.labelOf(p));
+		}
+		public Class<? extends Object> getColumnClass() { return ModBadge.class; }
+	},
+	TITLE("Title") {
+		public Object getData(Package p, ModLabels mods) {
 			return p.getTitle();
 		}
 		public Class<? extends Object> getColumnClass() { return String.class; }
 	},
-		AUTHOR("Author") {
-		public Object getData(Package p) {
+	AUTHOR("Author") {
+		public Object getData(Package p, ModLabels mods) {
 			return p.getAuthor();
 		}
 		public Class<? extends Object> getColumnClass() { return String.class; }
 	},
-		RELEASEDATE("Released") {
-		public Object getData(Package p) {
+	RELEASEDATE("Released") {
+		public Object getData(Package p, ModLabels mods) {
 			return p.getDate();
 		}
 		public Class<? extends Object> getColumnClass() { return Date.class; }
 	},
-		SIZE("Size (MB)") {
-		public Object getData(Package p) {
+	SIZE("Size (MB)") {
+		public Object getData(Package p, ModLabels mods) {
 			return Math.round(10.0 * p.getSize() / (1024.0)) / 10.0;
 		}
 		public Class<? extends Object> getColumnClass() { return Integer.class; }
-    /*
-	},
-		NORMALIZEDUSERSRATING("Rating") {
-		public Object getData(Package p) {
-			return p.getNormalizedUsersRating();
-		}
-		public Class<? extends Object> getColumnClass() { return Float.class; }
-    */
-	}
-		;
-
+	};
 
 	public String header;
 
@@ -79,7 +76,8 @@ public enum Column {
 		this.header = header;
 	}
 
-	public abstract Object getData(Package p);
+	/** @param mods the mod labels of the list the package is in */
+	public abstract Object getData(Package p, ModLabels mods);
 
 	public abstract Class<? extends Object> getColumnClass();
 
@@ -99,5 +97,3 @@ public enum Column {
 		return values().length;
 	}
 }
-
-	

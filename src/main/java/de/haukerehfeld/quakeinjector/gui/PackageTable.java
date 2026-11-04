@@ -33,6 +33,7 @@ import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableRowSorter;
 
 import de.haukerehfeld.quakeinjector.guimodel.Column;
+import de.haukerehfeld.quakeinjector.guimodel.ModBadge;
 
 /**
  * @todo check if dependency on de.haukerehfeld.quakeinjector.packagelist.model.PackageListModel is necessary
@@ -61,6 +62,7 @@ public class PackageTable extends JTable {
 		setShowGrid(false);
 		setIntercellSpacing(new Dimension(0, 0));
 		setRowHeight(getFontMetrics(getFont()).getHeight());
+		setDefaultRenderer(ModBadge.class, new ModBadgeRenderer());
 
 		//getColumnModel().getColumn(Column.NORMALIZEDUSERSRATING.ordinal()).setCellRenderer(new PackageListModel.BarRenderer());
 		getSelectionModel().addListSelectionListener(new ListSelectionListener() {
