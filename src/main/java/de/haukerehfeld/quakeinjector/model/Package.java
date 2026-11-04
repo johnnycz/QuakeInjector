@@ -63,6 +63,12 @@ public class Package extends SortableRequirement implements Requirement {
 	private String commandline;
 
 	private List<String> startmaps;
+
+	private final List<String> startmapTags;
+
+	private StartMapSource startMapSource = StartMapSource.TAG;
+
+	private PakContents pakContents = PakContents.NONE;
 	
 	private List<Requirement> requirements;
 
@@ -104,6 +110,7 @@ public class Package extends SortableRequirement implements Requirement {
 		this.extractMapping = extractMapping;
 		this.commandline = commandline;
 		this.startmaps = startmaps;
+		this.startmapTags = startmaps;
 		this.requirements = requirements;
 	}
 	
@@ -162,6 +169,31 @@ public class Package extends SortableRequirement implements Requirement {
 
 	public List<String> getStartmaps() {
 		return startmaps;
+	}
+
+	/** The start maps as the database's {@code startmap=} tags name them (the constructor's start maps), also those that were dropped. */
+	public List<String> getStartmapTags() {
+		return startmapTags;
+	}
+
+	/** Where the start maps come from; {@link StartMapSource#TAG} unless the parser set it. */
+	public StartMapSource getStartMapSource() {
+		return startMapSource;
+	}
+
+	/** The start maps Play offers, and where they come from; set by the parser once the prerequisites are known. */
+	public void setStartmaps(List<String> startmaps, StartMapSource source) {
+		this.startmaps = startmaps;
+		this.startMapSource = source;
+	}
+
+	/** The files in the package's archives, as the database lists them; {@link PakContents#NONE} unless the parser set it. */
+	public PakContents getPakContents() {
+		return pakContents;
+	}
+
+	public void setPakContents(PakContents pakContents) {
+		this.pakContents = pakContents;
 	}
 
 	/** Release group with version, main package of its group, patch; {@link PackageRelease#NONE} unless the parser set it. */

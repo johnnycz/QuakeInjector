@@ -60,6 +60,8 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
 		public long bytes;
 		public String sha256;
 		public String timestamp;
+		/** The files inside an archive ({@code .pak}), if the database lists them. */
+		public Map<String, JsonPackageFile> files;
 	}
 
     private static class Install {
@@ -119,6 +121,12 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
 
         resolveRequirements(prerequisiteTags, packages, result);
 
+        // after the prerequisites: a startmap= tag may name a map a prerequisite brings
+        for (Package pkg : prerequisiteTags.keySet()) {
+            StartMapFallback.Result startMaps = StartMapFallback.choose(pkg);
+            pkg.setStartmaps(startMaps.startmaps(), startMaps.source());
+        }
+
         return result;
     }
 
@@ -140,11 +148,8 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
 
         String legacyId = stripExtension(processedTags.filename);
 
-        List<String> startMaps = reorderStartMaps(processedTags.startMaps);
-
-        if (startMaps.isEmpty()) {
-            startMaps.add(legacyId);
-        }
+        PackageFileList supposedFileList = getSupposedFileList(legacyId, extractMapping, jsonPackage);
+        PakContents pakContents = getPakContents(extractMapping, jsonPackage);
 
         var pkg = new de.haukerehfeld.quakeinjector.model.Package(
                 legacyId,
@@ -160,10 +165,11 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
                 description.toString(),
                 extractMapping,
                 processedTags.commandLine,
-                startMaps,
+                processedTags.startMaps, // the tags; parse picks the start maps once the prerequisites are known
                 Collections.emptyList()
         );
-		pkg.setSupposedFileList(getSupposedFileList(pkg, jsonPackage));
+		pkg.setSupposedFileList(supposedFileList);
+		pkg.setPakContents(pakContents);
 		pkg.setRelease(new PackageRelease(processedTags.provides, processedTags.currentMainOfGroup, processedTags.patch));
 		pkg.setModTag(processedTags.mod);
 		pkg.setTypes(processedTags.types);
@@ -171,8 +177,8 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
         return pkg;
     }
 
-	private PackageFileList getSupposedFileList(Package pkg, JsonPackage jsonPackage) {
-		var list = new PackageFileList(pkg.getId());
+	private PackageFileList getSupposedFileList(String id, ExtractMapping extractMapping, JsonPackage jsonPackage) {
+		var list = new PackageFileList(id);
 
 		if (jsonPackage.files == null) {
 			return list;
@@ -180,7 +186,7 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
 		for (Map.Entry<String, JsonPackageFile> jsonFile: jsonPackage.files.entrySet()) {
 			String path;
 			try {
-				path = pkg.getExtractMapping().remap(jsonFile.getKey());
+				path = extractMapping.remap(jsonFile.getKey());
 			} catch (Exception e) {
 				System.err.println(e);
 				throw e;
@@ -196,24 +202,39 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
 	}
 
 	/**
-	 * Move maps that contain the word "start" to the beginning of the list
+	 * The files of the archives whose contents the database lists, each placed in the archive's
+	 * folder after the extract mapping (as the engine sees them).
 	 */
-	private List<String> reorderStartMaps(List<String> startMaps) {
-		List<String> preferredStartMaps = new ArrayList<>(startMaps.size());
-		List<String> otherStartMaps = new ArrayList<>(startMaps.size());
-
-		for (String map: startMaps) {
-			if (map.contains("start")) {
-				preferredStartMaps.add(map);
-			} else {
-				otherStartMaps.add(map);
-			}
+	private PakContents getPakContents(ExtractMapping extractMapping, JsonPackage jsonPackage) {
+		if (jsonPackage.files == null) {
+			return PakContents.NONE;
 		}
-
-		List<String> result = new ArrayList<>(preferredStartMaps.size() + otherStartMaps.size());
-		result.addAll(preferredStartMaps);
-		result.addAll(otherStartMaps);
-		return result;
+		Map<String, List<String>> contents = new LinkedHashMap<>();
+		for (Map.Entry<String, JsonPackageFile> jsonFile : jsonPackage.files.entrySet()) {
+			Map<String, JsonPackageFile> inner = jsonFile.getValue() != null ? jsonFile.getValue().files : null;
+			if (inner == null) {
+				continue;
+			}
+			String pakPath = extractMapping.remap(jsonFile.getKey());
+			if (pakPath == null) {
+				continue;
+			}
+			pakPath = pakPath.replace('\\', '/'); // as in the file list (FileInfo.clean)
+			int slash = pakPath.lastIndexOf('/');
+			String folder = slash < 0 ? "" : pakPath.substring(0, slash + 1);
+			List<String> paths = new ArrayList<>();
+			for (String innerPath : inner.keySet()) {
+				String path = innerPath.replace('\\', '/');
+				while (path.startsWith("/")) {
+					path = path.substring(1);
+				}
+				if (!path.isEmpty() && !path.endsWith("/")) {
+					paths.add(folder + path);
+				}
+			}
+			contents.put(pakPath, paths);
+		}
+		return contents.isEmpty() ? PakContents.NONE : new PakContents(contents);
 	}
 
 	private ExtractMapping getExtractMapping(JsonPackage jsonPackage, ProcessedTags processedTags) {

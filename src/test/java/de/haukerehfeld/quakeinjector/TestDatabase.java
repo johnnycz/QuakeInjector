@@ -34,6 +34,7 @@ final class TestDatabase {
 		private final Map<String, String> extractMapping = new LinkedHashMap<>();
 		private final List<String> tags = new ArrayList<>();
 		private String[] files = {};
+		private final Map<String, String[]> paks = new LinkedHashMap<>();
 		private String sha256;
 		private String url;
 
@@ -90,6 +91,12 @@ final class TestDatabase {
 			return this;
 		}
 
+		/** An archive in the zip whose contents the database lists (nested under its {@code files}). */
+		Entry pak(String path, String... contents) {
+			paks.put(path, contents);
+			return this;
+		}
+
 		/** The files in the zip. */
 		Entry files(String... files) {
 			this.files = files;
@@ -114,6 +121,21 @@ final class TestDatabase {
 					fileJson.append(',');
 				}
 				fileJson.append(quote(f)).append(":{\"bytes\":10,\"sha256\":\"ab\",\"timestamp\":\"2001-01-01T00:00:00.000Z\"}");
+			}
+			for (Map.Entry<String, String[]> pak : paks.entrySet()) {
+				if (fileJson.length() > 0) {
+					fileJson.append(',');
+				}
+				StringBuilder inner = new StringBuilder();
+				for (String f : pak.getValue()) {
+					if (inner.length() > 0) {
+						inner.append(',');
+					}
+					inner.append(quote(f)).append(":{\"bytes\":5,\"sha256\":\"cd\"}");
+				}
+				fileJson.append(quote(pak.getKey()))
+					.append(":{\"bytes\":10,\"files\":{").append(inner)
+					.append("},\"sha256\":\"ab\",\"timestamp\":\"2001-01-01T00:00:00.000Z\"}");
 			}
 			StringBuilder install = new StringBuilder();
 			if (extract != null || !extractMapping.isEmpty()) {
