@@ -212,6 +212,17 @@ public class Configuration {
 	}
 	public final UIThemeConfiguration uiTheme = new UIThemeConfiguration();
 
+	/** Not 0: check the package database for logical errors at startup, once it was loaded (no settings dialog field) */
+	public static class DatabaseCheck extends IntegerValue {
+		private DatabaseCheck() { super("databaseCheck", 0); }
+
+		public boolean isOn() {
+			Integer v = get();
+			return v != null && v != 0;
+		}
+	}
+	public final DatabaseCheck DatabaseCheck = new DatabaseCheck();
+
 	public final Map<String,Value<?>> All = new HashMap<String,Value<?>>();
 	
 	private File configFile;

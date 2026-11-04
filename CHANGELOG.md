@@ -15,6 +15,7 @@ Notable changes in each release, newest first. The history starts at alpha07; ea
 * Official expansions (hipnotic, rogue, mg1, mg3) are detected in the Quake directory and named in full when a map needs them
 * Third-party notices listing all bundled libraries, Launch4j and the Java runtime with their licenses
 * Mod column showing which mod a package is built on (Arcane Dimensions, Quoth, Copper, Rubicon, Scourge of Armagon, Alkaline, Drake, Nehahra, ...) as a colored badge, or "custom" for a package that brings its own mod, next to whether it is an episode, map jam or speedmap; sortable, and the filter matches these names too
+* Optional check of the package database for errors (maps that can't be loaded, missing start maps or prerequisites, command lines that don't match the game directory, unsafe paths, missing `mod=` tags, mod directories used without the mod as a prerequisite): set `DatabaseCheck=1` in `config.properties`, the report goes to `database-check.txt`
 
 ### Changed
 

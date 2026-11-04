@@ -58,6 +58,11 @@ public record Mod(String id, String shortName, String fullName) {
 		return SAFE_ID.matcher(id).matches() ? new Mod(id, id, id) : null;
 	}
 
+	/** Whether this is one of the well-known mods (with its own short and full name). */
+	public boolean isWellKnown() {
+		return KNOWN.containsKey(id);
+	}
+
 	/** The short names of the well-known mods, e.g. to size a column for them. */
 	public static List<String> knownShortNames() {
 		return KNOWN.values().stream().map(Mod::shortName).sorted().toList();

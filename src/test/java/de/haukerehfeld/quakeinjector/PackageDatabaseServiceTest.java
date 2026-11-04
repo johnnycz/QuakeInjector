@@ -347,4 +347,51 @@ public class PackageDatabaseServiceTest {
 		assertEquals("Done", awaitFinished(1));
 		assertEquals(List.of(2), firstLoadedAfter, "loaded with the second replacement; the first failed");
 	}
+
+	// --- the future of the startup load, which the database check waits for ---
+
+	@Test
+	public void startupLoadCompletesOnTheUiThreadAfterTheDownloadedListIsShown() throws Exception {
+		cacheTheServersDatabase();
+
+		CompletableFuture<Void> loaded = onUi(service::loadCachedThenDownload);
+		String thread = loaded.thenApply(ignored -> Thread.currentThread().getName()).get(10, TimeUnit.SECONDS);
+
+		assertEquals(TestThreads.UI, thread);
+		assertEquals(List.of(false, false), replacedWhenFinished, "the cached list, then the downloaded one");
+		assertTrue(onUi(() -> onlyJob().isFinished()), "the row is finished by then");
+	}
+
+	@Test
+	public void startupLoadCompletesNormallyWhenTheDownloadFails() throws Exception {
+		cacheTheServersDatabase();
+		useServer(tmp.resolve("remote/missing.json"));
+
+		CompletableFuture<Void> loaded = onUi(service::loadCachedThenDownload);
+
+		loaded.get(10, TimeUnit.SECONDS);
+		assertEquals(List.of(false), replacedWhenFinished, "the cached list is there");
+	}
+
+	@Test
+	public void startupLoadCompletesNormallyWhenShowingTheListFails() throws Exception {
+		failShowingTheList(1);
+
+		CompletableFuture<Void> loaded = onUi(service::loadCachedThenDownload);
+
+		loaded.get(10, TimeUnit.SECONDS);
+		assertEquals("Failed", awaitFinished(0));
+	}
+
+	@Test
+	public void aSecondLoadWhileOneRunsGetsTheRunningLoadsFuture() throws Exception {
+		CountDownLatch release = blockBackground();
+
+		CompletableFuture<Void> first = onUi(service::loadCachedThenDownload);
+		CompletableFuture<Void> second = onUi(service::loadCachedThenDownload);
+
+		assertSame(first, second);
+		release.countDown();
+		first.get(10, TimeUnit.SECONDS);
+	}
 }

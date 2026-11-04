@@ -19,6 +19,7 @@ along with QuakeInjector.  If not, see <http://www.gnu.org/licenses/>.
 */
 package de.haukerehfeld.quakeinjector;
 
+import de.haukerehfeld.quakeinjector.feature.dbcheck.PackageDatabaseCheckService;
 import de.haukerehfeld.quakeinjector.feature.install.*;
 import de.haukerehfeld.quakeinjector.feature.list.PackageDatabaseService;
 import de.haukerehfeld.quakeinjector.feature.play.EngineStarter;
@@ -44,11 +45,14 @@ public class QuakeInjector {
 	private final static File installedMapsFile = new File("installedMaps.xml");
 	
 	final static File configFile = new File("config.properties");
+	/** The report of the database check (setting DatabaseCheck), overwritten by each check */
+	private final static File databaseCheckReportFile = new File("database-check.txt");
 	private final PackageInstallUninstallService installUninstallService;
 	private PackageLauncher packageLauncher;
 	private final CommandRouter router;
 	private final DialogProvider dialogProvider;
 	private final PackageDatabaseService packageDatabaseService;
+	private final PackageDatabaseCheckService packageDatabaseCheckService;
 	private EngineStarter engineStarter;
 	private final RequirementList maps;
 	private final PackageTableModel maplist;
@@ -92,6 +96,7 @@ public class QuakeInjector {
 		// the installed maps file is read once the first package list is there; installer exists by then
 		this.packageDatabaseService = new PackageDatabaseService(config, maps, jobTrackerProvider, dialogVm,
 			installUninstallService::loadInstalledStatus, javax.swing.SwingUtilities::invokeLater);
+		this.packageDatabaseCheckService = new PackageDatabaseCheckService(jobTrackerProvider, databaseCheckReportFile);
 
 		view = new QuakeInjectorView(maplist, packageInteractionViewModel, new PackageInteractionPanelView(packageInteractionViewModel), new InstallQueuePanel(jobTrackerProvider),
 			new RecentPackagesViewModel(recentPackages, packages),
@@ -232,7 +237,12 @@ public class QuakeInjector {
 		if (config.SelectedPackage.exists()) {
 			packageListViewModel.restoreSelection(config.SelectedPackage.get());
 		}
-		packageDatabaseService.loadCachedThenDownload();
+		// the cached database, then the download; then the check, if it is on (runs on the UI thread)
+		packageDatabaseService.loadCachedThenDownload().thenRun(() -> {
+			if (config.DatabaseCheck.isOn()) {
+				packageDatabaseCheckService.run(maps);
+			}
+		});
 
 		engineStarter = EngineStarter.fromConfig(config);
 		packageLauncher = new PackageLauncher(this.dialogProvider, engineStarter, recentPackages);

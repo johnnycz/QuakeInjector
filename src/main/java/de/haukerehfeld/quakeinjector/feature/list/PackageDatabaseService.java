@@ -32,8 +32,8 @@ public class PackageDatabaseService {
 	private final Executor background;
 	private final Executor ui;
 
-	/** Only touched on the UI thread. */
-	private boolean loading = false;
+	/** The running load, completes on the UI thread when it is over; null while none runs. Only touched on the UI thread. */
+	private CompletableFuture<Void> loading = null;
 	/** Whether the package list was filled yet, from the cache or a download. Only touched on the UI thread. */
 	private boolean listLoaded = false;
 
@@ -70,9 +70,12 @@ public class PackageDatabaseService {
 	 * At startup: show the cached package database right away, if there is one, then download the
 	 * current one and replace the list with it. If the download fails, the cached list stays.
 	 * Returns right away; ignored while a load is running.
+	 *
+	 * @return completes on the UI thread once the load is over (the download shown, failed or
+	 *         cancelled), never exceptionally; while another load runs, that load's future
 	 */
-	public void loadCachedThenDownload() {
-		load(true);
+	public CompletableFuture<Void> loadCachedThenDownload() {
+		return load(true);
 	}
 
 	/**
@@ -83,12 +86,13 @@ public class PackageDatabaseService {
 		load(false);
 	}
 
-	private void load(boolean cacheFirst) {
-		if (loading) {
+	private CompletableFuture<Void> load(boolean cacheFirst) {
+		if (loading != null) {
 			System.out.println("The package database is already loading");
-			return;
+			return loading;
 		}
-		loading = true;
+		CompletableFuture<Void> done = new CompletableFuture<>();
+		loading = done;
 
 		CancellationToken token = new CancellationToken();
 		JobTracker job = jobs.addJob(DESCRIPTION, token::cancel);
@@ -116,19 +120,28 @@ public class PackageDatabaseService {
 				}
 			}, background)
 			.whenCompleteAsync((downloaded, error) -> {
-				loading = false;
-				if (error != null) {
-					downloadFailed(job, unwrap(error));
-					return;
-				}
+				loading = null;
 				try {
-					showList(downloaded);
-				} catch (RuntimeException e) {
-					showingFailed(job, e);
-					return;
+					finishLoad(job, downloaded, error);
+				} finally {
+					done.complete(null);
 				}
-				job.finish("Done");
 			}, ui);
+		return done;
+	}
+
+	private void finishLoad(JobTracker job, List<Requirement> downloaded, Throwable error) {
+		if (error != null) {
+			downloadFailed(job, unwrap(error));
+			return;
+		}
+		try {
+			showList(downloaded);
+		} catch (RuntimeException e) {
+			showingFailed(job, e);
+			return;
+		}
+		job.finish("Done");
 	}
 
 	/** The download worked, but putting it into the package list failed: a bug, not a network problem. */
