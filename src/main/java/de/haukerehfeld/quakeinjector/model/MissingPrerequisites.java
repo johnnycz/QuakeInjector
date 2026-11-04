@@ -19,6 +19,9 @@ public final class MissingPrerequisites {
 		if (missing instanceof OfficialExpansionRequirement expansion) {
 			return expansion.getName() + ": official expansion, not found in your Quake directory";
 		}
+		if (missing instanceof ReleaseGroupRequirement group) {
+			return group.describe();
+		}
 		return missing.getId();
 	}
 }

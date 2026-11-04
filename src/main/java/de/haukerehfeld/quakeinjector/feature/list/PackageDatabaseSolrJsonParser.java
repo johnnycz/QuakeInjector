@@ -72,11 +72,20 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
         public String title;
         public String filename;
         public List<String> dependencies = new ArrayList<>();
+        /** The {@code depends=} tags, used only without {@code dependency=} tags. */
+        public List<String> depends = new ArrayList<>();
         public String commandLine;
         public List<String> startMaps = new ArrayList<>();
         public String zipbasedir;
         public List<String> links = new ArrayList<>();
         public List<String> authors = new ArrayList<>();
+        public List<PackageRelease.Provides> provides = new ArrayList<>();
+        public boolean currentMainOfGroup;
+        public boolean patch;
+    }
+
+    /** A package's prerequisites as written in the database: its {@code dependency=} and {@code depends=} tag values. */
+    private record PrerequisiteTags(List<String> dependency, List<String> depends) {
     }
 
     @Override
@@ -85,12 +94,12 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
 
         List<Requirement> result = new ArrayList<>(jsonPackages.size());
         HashMap<String, Requirement> packages = new HashMap<>();
-        Map<de.haukerehfeld.quakeinjector.model.Package,List<String>> unresolvedRequirements = new HashMap<>();
+        Map<de.haukerehfeld.quakeinjector.model.Package, PrerequisiteTags> prerequisiteTags = new HashMap<>();
 
         for (JsonPackage jsonPackage : jsonPackages) {
             de.haukerehfeld.quakeinjector.model.Package pkg;
             try {
-                pkg = getPackage(jsonPackage, unresolvedRequirements);
+                pkg = getPackage(jsonPackage, prerequisiteTags);
             } catch (PackageDatabaseParseException e) {
                 System.err.printf("Cannot process package %s:%n%s%n%n",
                         jsonPackage.sha256, e.getMessage());
@@ -106,12 +115,12 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
             packages.put(pkg.getId(), pkg);
         }
 
-        resolveRequirements(unresolvedRequirements, packages);
+        resolveRequirements(prerequisiteTags, packages, result);
 
         return result;
     }
 
-    private de.haukerehfeld.quakeinjector.model.Package getPackage(JsonPackage jsonPackage, Map<de.haukerehfeld.quakeinjector.model.Package,List<String>> unresolvedRequirements) {
+    private de.haukerehfeld.quakeinjector.model.Package getPackage(JsonPackage jsonPackage, Map<de.haukerehfeld.quakeinjector.model.Package, PrerequisiteTags> prerequisiteTags) {
         var processedTags = processTags(jsonPackage.tags);
 
         Date releaseDate = null;
@@ -153,7 +162,8 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
                 Collections.emptyList()
         );
 		pkg.setSupposedFileList(getSupposedFileList(pkg, jsonPackage));
-        unresolvedRequirements.put(pkg, processedTags.dependencies);
+		pkg.setRelease(new PackageRelease(processedTags.provides, processedTags.currentMainOfGroup, processedTags.patch));
+        prerequisiteTags.put(pkg, new PrerequisiteTags(processedTags.dependencies, processedTags.depends));
         return pkg;
     }
 
@@ -290,11 +300,26 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
             if (tag.startsWith("dependency=")) {
                 processed.dependencies.add(tag.substring("dependency=".length()));
             }
+            if (tag.startsWith("depends=")) {
+                processed.depends.add(tag.substring("depends=".length()));
+            }
             if (tag.startsWith("commandline=")) {
                 processed.commandLine = tag.substring("commandline=".length());
             }
             if (tag.startsWith("startmap=")) {
                 processed.startMaps.add(tag.substring("startmap=".length()));
+            }
+            if (tag.startsWith("provides=")) {
+                var provides = PackageRelease.Provides.parse(tag.substring("provides=".length()));
+                if (provides != null) {
+                    processed.provides.add(provides);
+                }
+            }
+            if (tag.equals("current_main_group_package=yes")) {
+                processed.currentMainOfGroup = true;
+            }
+            if (tag.equals("patch=yes")) {
+                processed.patch = true;
             }
             if (tag.startsWith("zipbasedir=")) {
                 processed.zipbasedir = tag.substring("zipbasedir=".length());
@@ -315,22 +340,133 @@ public class PackageDatabaseSolrJsonParser implements PackageDatabaseParser {
         return processed;
     }
 
-    private void resolveRequirements(Map<de.haukerehfeld.quakeinjector.model.Package,List<String>> unresolvedRequirements,
-                                     Map<String, Requirement> packages) {
-        for (Map.Entry<de.haukerehfeld.quakeinjector.model.Package,List<String>> entry: unresolvedRequirements.entrySet()) {
+    /**
+     * Turns the prerequisite tags into requirements: the {@code dependency=} tags if there are any,
+     * otherwise the {@code depends=} tags (newer entries only have those).
+     * <p>
+     * Each {@code dependency=<filenameId>}: the package with that filenameId, an official expansion, or an
+     * {@link UnavailableRequirement}. A package in a release group is satisfied by a newer version of the
+     * group too ({@link Resolver#thisVersionOrNewer}), unless the depending package is in the same group
+     * (a patch or variant pointing at its base, e.g. quoth2pt2patch on quoth).
+     * <p>
+     * Each {@code depends=} ({@link DependsTag}): a SHA-256 as a {@code dependency=} on that package's
+     * filenameId; the constraints on a release group other packages are in as a
+     * {@link ReleaseGroupRequirement#inRange} (all constraints on the same releaseGroupId together, e.g.
+     * {@code quoth>=2.0} and {@code quoth<2.2}); a releaseGroupId no other package is in, or a range no
+     * provider is in, as an {@link UnavailableRequirement}. A {@code depends=} name is never a filenameId.
+     *
+     * @param list all packages, in the order of the database
+     */
+    private void resolveRequirements(Map<de.haukerehfeld.quakeinjector.model.Package, PrerequisiteTags> prerequisiteTags,
+                                     Map<String, Requirement> packages,
+                                     List<Requirement> list) {
+        Resolver resolver = new Resolver(packages, list);
+        for (Map.Entry<de.haukerehfeld.quakeinjector.model.Package, PrerequisiteTags> entry: prerequisiteTags.entrySet()) {
             Package current = entry.getKey();
-            List<String> reqs = entry.getValue();
-
-            List<Requirement> resolvedRequirements = new ArrayList<>(reqs.size());
-            for (String id: reqs) {
-                Requirement resolved = packages.get(id);
-                if (resolved == null) {
-                    resolved = OfficialExpansionRequirement.forMissingPackage(id, configuration.EnginePath::get);
-                    packages.put(id, resolved);
+            PrerequisiteTags tags = entry.getValue();
+            List<Requirement> resolved = new ArrayList<>();
+            if (!tags.dependency().isEmpty()) {
+                for (String filenameId : tags.dependency()) {
+                    resolved.add(resolver.byFilenameId(current, filenameId));
                 }
-                resolvedRequirements.add(resolved);
+            } else {
+                for (String value : tags.depends()) {
+                    resolved.addAll(resolver.byDepends(current, value));
+                }
             }
-            current.setRequirements(resolvedRequirements);
+            current.setRequirements(resolved);
+        }
+    }
+
+    /** Looks up prerequisites in the whole package list; shares a requirement between packages where it can. */
+    private class Resolver {
+        private final Map<String, Requirement> packagesByFilenameId;
+        private final Map<String, List<Package>> providersByReleaseGroupId = new HashMap<>();
+        private final Map<String, Package> bySha256 = new HashMap<>();
+        private final Map<String, ReleaseGroupRequirement> versions = new HashMap<>();
+        private final Map<String, Requirement> ranges = new HashMap<>();
+
+        Resolver(Map<String, Requirement> packagesByFilenameId, List<Requirement> list) {
+            this.packagesByFilenameId = packagesByFilenameId;
+            for (Requirement r : list) {
+                if (r instanceof Package pkg) {
+                    for (PackageRelease.Provides p : pkg.getRelease().provides()) {
+                        providersByReleaseGroupId.computeIfAbsent(p.releaseGroupId(), id -> new ArrayList<>()).add(pkg);
+                    }
+                    if (pkg.getSha256() != null) {
+                        bySha256.putIfAbsent(pkg.getSha256().toLowerCase(Locale.ROOT), pkg);
+                    }
+                }
+            }
+        }
+
+        /** A {@code dependency=<filenameId>}. */
+        Requirement byFilenameId(Package current, String filenameId) {
+            Requirement resolved = packagesByFilenameId.get(filenameId);
+            if (resolved == null) {
+                resolved = OfficialExpansionRequirement.forMissingPackage(filenameId, configuration.EnginePath::get);
+                packagesByFilenameId.put(filenameId, resolved);
+                return resolved;
+            }
+            return resolved instanceof Package named ? thisVersionOrNewer(current, named) : resolved;
+        }
+
+        /** One {@code depends=} tag. */
+        List<Requirement> byDepends(Package current, String value) {
+            List<Requirement> resolved = new ArrayList<>();
+            Map<String, List<VersionConstraint>> constraints = new LinkedHashMap<>();
+            for (DependsTag.Part part : DependsTag.parse(value)) {
+                if (part instanceof DependsTag.Sha256 sha) {
+                    Package pkg = bySha256.get(sha.sha256());
+                    resolved.add(pkg == null ? new UnavailableRequirement(sha.sha256()) : byFilenameId(current, pkg.getId()));
+                } else if (part instanceof DependsTag.ReleaseGroupConstraint c) {
+                    List<VersionConstraint> range = constraints.computeIfAbsent(c.releaseGroupId(), id -> new ArrayList<>());
+                    if (c.constraint() != null) {
+                        range.add(c.constraint());
+                    }
+                }
+            }
+            for (Map.Entry<String, List<VersionConstraint>> e : constraints.entrySet()) {
+                resolved.add(inRange(current, e.getKey(), e.getValue()));
+            }
+            return resolved;
+        }
+
+        private Requirement inRange(Package current, String releaseGroupId, List<VersionConstraint> range) {
+            List<Package> others = providersByReleaseGroupId.getOrDefault(releaseGroupId, List.of()).stream()
+                .filter(p -> p != current).toList();
+            String id = ReleaseGroupRequirement.rangeId(releaseGroupId, range);
+            if (others.isEmpty()) {
+                return new UnavailableRequirement(id);
+            }
+            if (current.getRelease().inReleaseGroup(releaseGroupId)) {
+                // not shared: the package itself isn't one of the providers
+                Requirement r = ReleaseGroupRequirement.inRange(releaseGroupId, range, others);
+                return r != null ? r : new UnavailableRequirement(id);
+            }
+            return ranges.computeIfAbsent(id, key -> {
+                Requirement r = ReleaseGroupRequirement.inRange(releaseGroupId, range, others);
+                return r != null ? r : new UnavailableRequirement(key);
+            });
+        }
+
+        /**
+         * A dependency on a package by its filenameId that is in a release group (e.g. copper_v1_19, providing
+         * copper=1.19, or the patch ad_v1_70patch1, providing ad=1.71): a newer version of the group satisfies
+         * it too, so a {@link ReleaseGroupRequirement#atLeast}. The package itself if it is in no release group,
+         * or if {@code current} is in the same group (a patch or variant on a package of its own group needs
+         * exactly that one).
+         */
+        Requirement thisVersionOrNewer(Package current, Package named) {
+            if (named.getRelease().provides().isEmpty()) {
+                return named;
+            }
+            String releaseGroupId = named.getRelease().provides().get(0).releaseGroupId();
+            if (current.getRelease().inReleaseGroup(releaseGroupId)) {
+                return named;
+            }
+            return versions.computeIfAbsent(named.getId(),
+                id -> ReleaseGroupRequirement.atLeast(named, releaseGroupId, providersByReleaseGroupId.get(releaseGroupId)));
         }
     }
 }

@@ -3,6 +3,7 @@ package de.haukerehfeld.quakeinjector.guimodel;
 import de.haukerehfeld.quakeinjector.model.CommandHandler;
 import de.haukerehfeld.quakeinjector.model.ReadmeSource;
 import de.haukerehfeld.quakeinjector.model.OfficialExpansionRequirement;
+import de.haukerehfeld.quakeinjector.model.ReleaseGroupRequirement;
 import de.haukerehfeld.quakeinjector.model.Requirement;
 import de.haukerehfeld.quakeinjector.utils.ChangeListenerList;
 import de.haukerehfeld.quakeinjector.model.Package;
@@ -166,6 +167,10 @@ public class PackageInteractionViewModel implements ChangeListener {
 		}
 		if (r instanceof Package pkg) {
 			return new Prerequisite(r.getId(), r.getId(), pkg.getSha256());
+		}
+		if (r instanceof ReleaseGroupRequirement group) {
+			Package chosen = group.getChosen();
+			return new Prerequisite(r.getId(), group.describe(), chosen.getSha256());
 		}
 		return new Prerequisite(r.getId(), r.getId(), null);
 	}

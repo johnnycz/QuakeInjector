@@ -1,5 +1,6 @@
 package de.haukerehfeld.quakeinjector;
 
+import de.haukerehfeld.quakeinjector.TestDatabase.Entry;
 import de.haukerehfeld.quakeinjector.feature.install.Installer;
 import de.haukerehfeld.quakeinjector.feature.install.PackageInstallUninstallService;
 import de.haukerehfeld.quakeinjector.feature.install.SaveInstalled;
@@ -10,6 +11,8 @@ import de.haukerehfeld.quakeinjector.model.ExtractMapping;
 import de.haukerehfeld.quakeinjector.model.OfficialExpansionRequirement;
 import de.haukerehfeld.quakeinjector.model.Package;
 import de.haukerehfeld.quakeinjector.model.PackageFileList;
+import de.haukerehfeld.quakeinjector.model.PackageRelease;
+import de.haukerehfeld.quakeinjector.model.ReleaseGroupRequirement;
 import de.haukerehfeld.quakeinjector.model.RecentPackages;
 import de.haukerehfeld.quakeinjector.model.Requirement;
 import de.haukerehfeld.quakeinjector.model.RequirementList;
@@ -335,6 +338,100 @@ public class PackageInstallUninstallServiceTest {
 		assertEquals("BASE", read(engineDir.resolve("maps/base.bsp")));
 		assertFalse(Files.exists(engineDir.resolve("maps/old.bsp")), "an installed prerequisite isn't installed again");
 		assertTrue(savedIds().containsAll(List.of("a", "base")), savedIds().toString());
+	}
+
+	/** Two packages providing "mod": an old one and the current main package. */
+	private Package[] modProviders() throws IOException {
+		Package old = remotePackage("mod", new TestZip().file("mod/pak0.pak", "OLD"));
+		old.setRelease(new PackageRelease(List.of(new PackageRelease.Provides("mod", "1.0")), false, false));
+		Package current = remotePackage("mod2", new TestZip().file("mod/pak0.pak", "NEW"));
+		current.setRelease(new PackageRelease(List.of(new PackageRelease.Provides("mod", "2.0")), true, false));
+		return new Package[] {old, current};
+	}
+
+	@Test
+	public void aProvidedPrerequisiteInstallsTheChosenProvider() throws Exception {
+		Package[] mod = modProviders();
+		Package pkg = remotePackage("a", new TestZip().file("mod/maps/a.bsp", "A"));
+		pkg.setRequirements(List.of(new ReleaseGroupRequirement("mod", List.of(mod))));
+		packages(pkg, mod[0], mod[1]);
+
+		onUi(() -> service.install(pkg));
+		awaitFinished(2);
+
+		assertEquals(List.of("Installing prerequisite mod2", "Installing a"), descriptions());
+		assertEquals(List.of("Success", "Success"), finishedMessages());
+		assertEquals("NEW", read(engineDir.resolve("mod/pak0.pak")));
+		assertTrue(mod[1].isInstalled());
+		assertFalse(mod[0].isInstalled());
+		assertEquals(List.of(), dialogs.calls, "no question about prerequisites that can't be installed");
+	}
+
+	@Test
+	public void aProvidedPrerequisiteSatisfiedByAnotherProviderIsntInstalled() throws Exception {
+		Package[] mod = modProviders();
+		mod[0].setInstalled(true);
+		Files.createDirectories(engineDir.resolve("mod"));
+		Files.writeString(engineDir.resolve("mod/pak0.pak"), "OLD");
+		Package pkg = remotePackage("a", new TestZip().file("mod/maps/a.bsp", "A"));
+		pkg.setRequirements(List.of(new ReleaseGroupRequirement("mod", List.of(mod))));
+		packages(pkg, mod[0], mod[1]);
+
+		onUi(() -> service.install(pkg));
+		awaitFinished(1);
+
+		assertEquals(List.of("Installing a"), descriptions());
+		assertEquals("OLD", read(engineDir.resolve("mod/pak0.pak")), "the installed version isn't overwritten");
+		assertEquals(List.of(), dialogs.calls);
+	}
+
+	@Test
+	public void aPatchPrerequisiteSatisfiedByANewerVersionIsntInstalled() throws Exception {
+		Package patch = remotePackage("mod_patch", new TestZip().file("mod/progs.dat", "PATCH"));
+		patch.setRelease(new PackageRelease(List.of(new PackageRelease.Provides("mod", "1.1")), false, true));
+		Package newer = remotePackage("mod2", new TestZip().file("mod/pak0.pak", "NEW"));
+		newer.setRelease(new PackageRelease(List.of(new PackageRelease.Provides("mod", "2.0")), true, false));
+		newer.setInstalled(true);
+		Package pkg = remotePackage("a", new TestZip().file("mod/maps/a.bsp", "A"));
+		pkg.setRequirements(List.of(ReleaseGroupRequirement.atLeast(patch, "mod", List.of(patch, newer))));
+		packages(pkg, patch, newer);
+
+		onUi(() -> service.install(pkg));
+		awaitFinished(1);
+
+		assertEquals(List.of("Installing a"), descriptions());
+		assertFalse(Files.exists(engineDir.resolve("mod/progs.dat")), "the patch isn't installed over the newer version");
+	}
+
+	@Test
+	public void anOlderVersionFromTheDatabaseIsntInstalledOverANewerOne() throws Exception {
+		List<Requirement> parsed = TestDatabase.parse(Entry.database(
+			new Entry("map").dependencies("copper_v1_19").url(zipUrl("map", new TestZip().file("copper/maps/m.bsp", "M"))),
+			new Entry("copper_v1_19").tags("provides='copper=1.19'")
+				.url(zipUrl("copper_v1_19", new TestZip().file("copper/pak0.pak", "OLD"))),
+			new Entry("copper_v1_30").tags("provides='copper=1.30'", "current_main_group_package=yes")
+				.url(zipUrl("copper_v1_30", new TestZip().file("copper/pak0.pak", "NEW")))));
+		Package[] all = parsed.stream().map(r -> (Package) r).toArray(Package[]::new);
+		Package map = all[0];
+		Package newer = all[2];
+		newer.setInstalled(true);
+		Files.createDirectories(engineDir.resolve("copper"));
+		Files.writeString(engineDir.resolve("copper/pak0.pak"), "NEW");
+		packages(all);
+
+		onUi(() -> service.install(map));
+		awaitFinished(1);
+
+		assertEquals(List.of("Installing map"), descriptions());
+		assertEquals(List.of("Success"), finishedMessages());
+		assertEquals("NEW", read(engineDir.resolve("copper/pak0.pak")), "Copper 1.19 isn't installed over 1.30");
+		assertFalse(all[1].isInstalled());
+		assertEquals("M", read(engineDir.resolve("copper/maps/m.bsp")));
+		assertEquals(List.of(), dialogs.calls);
+	}
+
+	private String zipUrl(String id, TestZip zip) throws IOException {
+		return zip.writeTo(remoteDir.resolve(id + ".zip")).toUri().toURL().toString();
 	}
 
 	@Test

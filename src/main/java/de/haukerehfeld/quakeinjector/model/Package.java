@@ -66,6 +66,8 @@ public class Package extends SortableRequirement implements Requirement {
 	
 	private List<Requirement> requirements;
 
+	private PackageRelease release = PackageRelease.NONE;
+
 	private PackageFileList fileList;
 	private PackageFileList supposedFileList;
 
@@ -158,6 +160,15 @@ public class Package extends SortableRequirement implements Requirement {
 		return startmaps;
 	}
 
+	/** Release group with version, main package of its group, patch; {@link PackageRelease#NONE} unless the parser set it. */
+	public PackageRelease getRelease() {
+		return release;
+	}
+
+	public void setRelease(PackageRelease release) {
+		this.release = release;
+	}
+
 	public void setRequirements(List<Requirement> requirements) {
 		this.requirements = requirements;
 	}
@@ -167,22 +178,32 @@ public class Package extends SortableRequirement implements Requirement {
 	}
 
 
-	public List<Package> getAvailableRequirements() {
-		List<Package> avails = new ArrayList<Package>();
+	/**
+	 * The packages to install for the prerequisites that aren't installed and can be installed: a
+	 * prerequisite that is a package, or the chosen provider of a {@link ReleaseGroupRequirement}.
+	 */
+	public List<Package> getRequirementsToInstall() {
+		List<Package> toInstall = new ArrayList<Package>();
 		for (Requirement r: requirements) {
-			if (r instanceof Package) {
-				avails.add((Package) r);
+			if (r.isInstalled()) {
+				continue;
+			}
+			if (r instanceof Package p) {
+				toInstall.add(p);
+			}
+			else if (r instanceof ReleaseGroupRequirement group) {
+				toInstall.add(group.getChosen());
 			}
 		}
-		return avails;
+		return toInstall;
 	}
 
-
+	/** The prerequisites that aren't installed and can't be installed by the app. */
 	public List<Requirement> getUnavailableRequirements() {
 		List<Requirement> unavails = new ArrayList<Requirement>();
 
 		for (Requirement r: requirements) {
-			if (!r.isInstalled() && !(r instanceof Package)) {
+			if (!r.isInstalled() && !(r instanceof Package) && !(r instanceof ReleaseGroupRequirement)) {
 				unavails.add(r);
 			}
 		}

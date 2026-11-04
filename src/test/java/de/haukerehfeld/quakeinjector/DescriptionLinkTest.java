@@ -8,6 +8,8 @@ import de.haukerehfeld.quakeinjector.guimodel.PackageListViewModel;
 import de.haukerehfeld.quakeinjector.model.ExtractMapping;
 import de.haukerehfeld.quakeinjector.model.Package;
 import de.haukerehfeld.quakeinjector.model.PackageList;
+import de.haukerehfeld.quakeinjector.model.PackageRelease;
+import de.haukerehfeld.quakeinjector.model.ReleaseGroupRequirement;
 import de.haukerehfeld.quakeinjector.model.RequirementList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -165,6 +167,23 @@ public class DescriptionLinkTest {
 		assertTrue(prerequisites.get(0).isLinked());
 		assertEquals(SHA_A, prerequisites.get(0).sha256());
 		assertFalse(prerequisites.get(1).isLinked(), "a package without a valid SHA-256 has no link");
+	}
+
+	@Test
+	public void aProvidedPrerequisiteLinksToTheChosenProvider() {
+		Package chosen = new Package("drake2021", SHA_A, "drake2021.zip", List.of("file:///unused.zip"), "author", "Drake",
+			0, null, false, 0f, "", new ExtractMapping(), "", List.of(), List.of());
+		chosen.setRelease(new PackageRelease(List.of(new PackageRelease.Provides("drake", "2.0")), true, false));
+		Package pkg = TestZip.testPackage("a", new ExtractMapping(), "file:///unused.zip");
+		pkg.setRequirements(List.of(new ReleaseGroupRequirement("drake", List.of(chosen))));
+		PackageInteractionViewModel vm = new PackageInteractionViewModel(null, null);
+		vm.setSelectedPackage(pkg);
+
+		PackageInteractionViewModel.Prerequisite prerequisite = vm.getRequirements().get(0);
+
+		assertEquals("drake (drake2021)", prerequisite.name());
+		assertTrue(prerequisite.isLinked());
+		assertEquals(SHA_A, prerequisite.sha256());
 	}
 
 	private static void click(JEditorPane pane, String href) {

@@ -68,16 +68,9 @@ public class PackageInstallUninstallService {
 	}
 
 	public void installRequirements(de.haukerehfeld.quakeinjector.model.Package map) {
-		for (de.haukerehfeld.quakeinjector.model.Package requirement: map.getAvailableRequirements()) {
-			String id = requirement.getId();
-			
-			if (requirement.isInstalled()) {
-				System.out.print("Required package " + id + " already installed.");
-			}
-			else {
-				System.out.print("Required package " + id + " not installed. Installing...");
-				install(requirement, true);
-			}
+		for (de.haukerehfeld.quakeinjector.model.Package requirement: map.getRequirementsToInstall()) {
+			System.out.println("Required package " + requirement.getId() + " not installed. Installing...");
+			install(requirement, true);
 		}
 	}
 
