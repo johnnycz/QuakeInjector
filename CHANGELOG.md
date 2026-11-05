@@ -26,6 +26,7 @@ Notable changes in each release, newest first. The history starts at alpha07; ea
 * Settings dialog reorganized into required and advanced settings, Apply only when something changed
 * "Open engine configuration" button renamed to "Open settings"
 * "Check for installed maps" reworked and fixed, no longer marked experimental
+* "Install random map" picks only from the packages the filter shows
 
 ### Removed
 
@@ -42,6 +43,7 @@ Notable changes in each release, newest first. The history starts at alpha07; ea
 * Prerequisites like Quoth or Copper install the current version instead of an old one, and an installed version counts instead of being installed over
 * Newer packages that only list their prerequisites in the `depends=` tag (with version ranges such as Copper 1.30 or newer) get them installed too
 * Maps needing an older version of a mod (e.g. Arcane Dimensions 1.70 or its 1.71 patch, Copper 1.19) install the current version instead, and no longer install the old one over a newer version that is already installed
+* Play starts the right map for more packages
 
 ### Security
 
