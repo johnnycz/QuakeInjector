@@ -4,6 +4,8 @@ Notable changes in each release, newest first. The history starts at alpha07; ea
 
 ## alpha09 (unreleased)
 
+Most changes are in browsing packages (new detail panel, Mod column, history and Recent menu), installing them (install queue, prerequisites, "Check for installed maps") and security.
+
 ### Added
 
 * Readme button to view text files
@@ -19,13 +21,12 @@ Notable changes in each release, newest first. The history starts at alpha07; ea
 
 ### Changed
 
+* "Check for installed maps" reworked and fixed, no longer marked experimental
 * Redesigned detail panel: wider, title and buttons on top, package title shown large on the screenshot, date, size and authors under it
 * Install, Play and Uninstall buttons are colored, have icons and only show when they apply
 * Faster startup - show cached database first, load from web in the background
 * Installs, uninstalls, database loading and "Check for installed maps" all show in the install queue panel instead of progress popups
-* Settings dialog reorganized into required and advanced settings, Apply only when something changed
-* "Open engine configuration" button renamed to "Open settings"
-* "Check for installed maps" reworked and fixed, no longer marked experimental
+* Settings dialog reorganized into required and advanced settings, Apply only when something changed, accept Enter to apply, Escape to close
 * "Install random map" picks only from the packages the filter shows
 
 ### Removed
@@ -40,9 +41,8 @@ Notable changes in each release, newest first. The history starts at alpha07; ea
 * Uninstall no longer leaves empty package directories behind
 * Main window is maximized again after a fullscreen game ends
 * An absolute Quake engine path in the settings works
-* Prerequisites like Quoth or Copper install the current version instead of an old one, and an installed version counts instead of being installed over
+* Prerequisites like Quoth, Copper or Arcane Dimensions install the current version, also for maps that ask for an older one (e.g. Copper 1.19, AD 1.70 or its 1.71 patch), and a version that is already installed counts instead of being installed over
 * Newer packages that only list their prerequisites in the `depends=` tag (with version ranges such as Copper 1.30 or newer) get them installed too
-* Maps needing an older version of a mod (e.g. Arcane Dimensions 1.70 or its 1.71 patch, Copper 1.19) install the current version instead, and no longer install the old one over a newer version that is already installed
 * Play starts the right map for more packages
 
 ### Security
