@@ -58,12 +58,6 @@ public class JPathPanel extends JPanel {
 	private final Verifier check;
 
 	/**
-	 * If the saved path is absolute although we have a basepath - happens on windows when the basepath is
-	 * on a different drive
-	 */
-	private boolean absolute = false;
-
-	/**
 	 * @param filesAndOrDirectories what kind of files can be selected with the filechooser:
 	 *        one of JFileChooser.DIRECTORIES_ONLY,
 	 *               JFileChooser.FILES_AND_DIRECTORIES,
@@ -92,10 +86,6 @@ public class JPathPanel extends JPanel {
 		
 		
 		setLayout(new BoxLayout(this, BoxLayout.LINE_AXIS));
-
-		
-
-		absolute = defaultPath.isAbsolute();
 
 		this.path = new JTextField(defaultPath.toString(), inputLength);
 		PathVerifier verifier = new PathVerifier();
@@ -188,10 +178,8 @@ public class JPathPanel extends JPanel {
 	public void setPath(File path) {
 		String pathString;
 		if (basePath != null) {
-			File relative = RelativePath.getRelativePath(basePath, path);
-			//may return absolute path if no relative path possible
-			absolute = relative.isAbsolute();
-			pathString = relative.toString();
+			// absolute if outside the base path (or on another drive)
+			pathString = RelativePath.relativeIfInside(basePath, path).toString();
 		}
 		else {
 			pathString = path.getAbsolutePath();
@@ -205,7 +193,8 @@ public class JPathPanel extends JPanel {
 	 */
 	public File getPath() {
 		/*
-		 * Build a file object from - if set - the basepath and the textfield content
+		 * Build a file object from - if set - the basepath and the textfield content;
+		 * an absolute path in the text field is used as it is
 		 */
 		String path = this.path.getText();
 		if (path == null) {
@@ -213,7 +202,7 @@ public class JPathPanel extends JPanel {
 		}
 
 		File file;
-		if (basePath != null && !absolute) {
+		if (basePath != null && !new File(path).isAbsolute()) {
 			file = new File(basePath.getAbsolutePath() + File.separator + path);
 		}
 		else {

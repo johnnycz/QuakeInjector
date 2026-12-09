@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * The engine executable is stored relative to the Quake directory, as on master: the settings dialog
@@ -47,6 +48,17 @@ public class EngineExecutableConfigTest {
 		String written = Files.readString(configFile);
 		assertTrue(written.contains("EngineExecutable=quakespasm.exe"), "config file: " + written);
 		assertEquals(new File("quakespasm.exe"), new Configuration(configFile.toFile()).EngineExecutable.get());
+	}
+
+	@Test
+	public void fullPathOutsideTheQuakeDirIsStoredAbsolute() {
+		// e.g. /usr/games/quakespasm with the Quake directory /home/user/.quakespasm: it doesn't move with it
+		File elsewhere = tmp.resolve("engines/quakespasm.exe").toFile().getAbsoluteFile();
+
+		config.EngineExecutable.setRelativeTo(quakeDir.toFile(), elsewhere);
+
+		assertEquals(elsewhere, config.EngineExecutable.get());
+		assertEquals(elsewhere, config.EngineExecutable.resolveAgainst(quakeDir.toFile()));
 	}
 
 	@Test
@@ -92,12 +104,22 @@ public class EngineExecutableConfigTest {
 			}
 		}
 		File exe = new File(otherRoot != null ? otherRoot : new File("Z:\\"), "Games\\quakespasm.exe");
-		if (!exe.isAbsolute()) {
-			return; // not Windows: every absolute path shares the root "/"
-		}
+		assumeTrue(exe.isAbsolute(), "not Windows: every absolute path shares the root /");
 
 		config.EngineExecutable.setRelativeTo(quakeDir.toFile(), exe);
 
 		assertEquals(exe, config.EngineExecutable.get());
+	}
+
+	@Test
+	public void pathSharingOnlyTheRootIsKeptAbsolute() {
+		// Unix only, the counterpart of another drive on Windows: the paths only share the root /
+		assumeTrue(File.separatorChar == '/', "Windows: see pathOnAnotherDriveIsKeptAbsolute");
+		File exe = new File("/usr/games/quakespasm");
+
+		config.EngineExecutable.setRelativeTo(new File("/home/user/.quakespasm"), exe);
+
+		assertEquals(exe, config.EngineExecutable.get());
+		assertEquals(exe, config.EngineExecutable.resolveAgainst(new File("/home/user/.quakespasm")));
 	}
 }

@@ -58,26 +58,22 @@ public class Configuration {
 	public final EnginePath EnginePath = new EnginePath();
 
 	/**
-	 * Stored relative to the engine path when possible, so the Quake directory can move.
+	 * Stored relative to the engine path when inside it, so the Quake directory can move; otherwise absolute.
 	 */
 	public static class EngineExecutable extends FileValue {
 		private EngineExecutable() { super("engineExecutable", new File("")); }
 
 		/**
-		 * Store {@code executable} relative to {@code enginePath}. Keeps it absolute if no relative
-		 * path exists (e.g. another drive on Windows) or the engine path isn't set.
+		 * Store {@code executable} relative to {@code enginePath} if it is inside it. Keeps it absolute if
+		 * it is outside (e.g. /usr/games/quakespasm, or another drive on Windows), as it doesn't move with
+		 * the Quake directory, or if the engine path isn't set.
 		 */
 		public void setRelativeTo(File enginePath, File executable) {
 			if (enginePath == null || executable == null || !executable.isAbsolute()) {
 				set(executable);
 				return;
 			}
-			try {
-				set(RelativePath.getRelativePath(enginePath.getAbsoluteFile(), executable));
-			}
-			catch (IllegalArgumentException differentRoot) {
-				set(executable);
-			}
+			set(RelativePath.relativeIfInside(enginePath, executable));
 		}
 
 		/** The executable as a full path: a relative one is resolved against {@code enginePath}. */
