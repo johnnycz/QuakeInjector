@@ -70,9 +70,15 @@ public class PackageOverwriteDialog extends JDialog {
 	
 	private final static int SECTIONMARGIN = 15;
 
+	private final static double MAXSCREENFRACTION = 0.8;
+
+	private final static int SCROLLMARGIN = 10;
+
 	private final Frame parent;
 
 	private final JPanel panel;
+
+	private final JScrollPane panelScroll;
 
 	private boolean canceled = true;
 
@@ -91,9 +97,13 @@ public class PackageOverwriteDialog extends JDialog {
 		panel.setLayout(new GridBagLayout());
 		panel.setOpaque(false);
 
-		JScrollPane panelScroll = new JScrollPane(panel);
+		panelScroll = new JScrollPane(panel);
 		panelScroll.getViewport().setBackground(javax.swing.UIManager.getColor("TextPane.background"));
-		add(panelScroll, BorderLayout.CENTER);
+		// keep the scroll bar clear of the window's resize edge (Darklaf puts it inside the window)
+		JPanel scrollMargin = new JPanel(new BorderLayout());
+		scrollMargin.setBorder(BorderFactory.createEmptyBorder(SCROLLMARGIN, SCROLLMARGIN, 0, SCROLLMARGIN));
+		scrollMargin.add(panelScroll, BorderLayout.CENTER);
+		add(scrollMargin, BorderLayout.CENTER);
 
 		final JButton okay = new JButton("Write files");
 		final JButton cancel = new JButton("Cancel");
@@ -204,8 +214,32 @@ public class PackageOverwriteDialog extends JDialog {
 			}
 		}
 		pack();
+		fitToScreen();
 		setLocationRelativeTo(parent);
 		setVisible(true);
+	}
+
+	/**
+	 * Long file lists make the packed dialog taller than the screen, hiding the buttons;
+	 * cap it to part of the usable screen area (without the taskbar) so the list scrolls instead.
+	 */
+	private void fitToScreen() {
+		GraphicsConfiguration gc = parent != null ? parent.getGraphicsConfiguration() : getGraphicsConfiguration();
+		if (gc == null) {
+			return;
+		}
+		Rectangle bounds = gc.getBounds();
+		Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+		int maxWidth = (int) ((bounds.width - insets.left - insets.right) * MAXSCREENFRACTION);
+		int maxHeight = (int) ((bounds.height - insets.top - insets.bottom) * MAXSCREENFRACTION);
+		Dimension size = getSize();
+		if (size.height > maxHeight) {
+			// the vertical scroll bar takes width from the list; add it so no horizontal one is needed
+			size.width += panelScroll.getVerticalScrollBar().getPreferredSize().width;
+		}
+		if (size.width > maxWidth || size.height > maxHeight) {
+			setSize(Math.min(size.width, maxWidth), Math.min(size.height, maxHeight));
+		}
 	}
 
 	class OverwriteBoxConstraints extends GridBagConstraints {{

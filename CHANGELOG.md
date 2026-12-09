@@ -44,6 +44,7 @@ Most changes are in browsing packages (new detail panel, Mod column, history and
 * Prerequisites like Quoth, Copper or Arcane Dimensions install the current version, also for maps that ask for an older one (e.g. Copper 1.19, AD 1.70 or its 1.71 patch), and a version that is already installed counts instead of being installed over
 * Newer packages that only list their prerequisites in the `depends=` tag (with version ranges such as Copper 1.30 or newer) get them installed too
 * Play starts the right map for more packages
+* The overwrite dialog fits on the screen with long file lists, so its buttons stay visible, and its scroll bar is easy to grab
 
 ### Security
 
